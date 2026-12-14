@@ -11,20 +11,21 @@ import streamlit as st
 # ==============================================================================
 # KONFIGURASI HALAMAN & KONSTANTA
 # ==============================================================================
+BASE_DIR = Path(__file__).resolve().parent
+LOGO_FILE = BASE_DIR / "logo mayora.png"
+
 st.set_page_config(
     page_title="Mayora | Analisis & Proyeksi Saham",
-    page_icon="📈",
+    page_icon=str(LOGO_FILE) if LOGO_FILE.exists() else "📈",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-BASE_DIR = Path(__file__).resolve().parent
 HIST_FILE = BASE_DIR / "Dataset - Harga Saham Mayora.csv"
 HIST_DASH_FILE = BASE_DIR / "hasil_historis_dashboard.csv"
 ARIMA_FILE = BASE_DIR / "hasil_forecast_arima.csv"
 HORIZON_FILE = BASE_DIR / "hasil_ringkasan_horizon.csv"
 GARCH_FILE = BASE_DIR / "hasil_forecast_garch.csv"
-LOGO_FILE = BASE_DIR / "logo mayora.png"
 
 # Palet Mayora: merah merek, arang, dan latar hangat
 INK = "#29262B"
@@ -622,21 +623,22 @@ pages = [
         page_overview,
         title="Ringkasan Pasar",
         icon=":material/home:",
-        url_path="ringkasan-pasar",
+        url_path="ikhtisar",
+        default=True,
         help="Kinerja harga dan volume perdagangan historis saham MYOR.",
     ),
     st.Page(
         page_forecast_price,
         title="Proyeksi Harga",
         icon=":material/trending_up:",
-        url_path="proyeksi-harga",
+        url_path="prediksi-harga",
         help="Estimasi harga dan interval kepercayaan ke depan.",
     ),
     st.Page(
         page_forecast_risk,
         title="Analisis Volatilitas",
         icon=":material/show_chart:",
-        url_path="analisis-volatilitas",
+        url_path="gejolak-harga",
         help="Proyeksi imbal hasil harian dan fluktuasi risiko saham.",
     ),
 ]
