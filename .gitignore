@@ -1,0 +1,8 @@
+.RData
+.Rhistory
+__pycache__/
+*.py[cod]
+.streamlit/secrets.toml
+.venv/
+venv/
+intruksi uas.txt
