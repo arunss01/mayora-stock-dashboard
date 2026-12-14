@@ -8,9 +8,6 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-# ==============================================================================
-# KONFIGURASI HALAMAN & KONSTANTA
-# ==============================================================================
 BASE_DIR = Path(__file__).resolve().parent
 LOGO_FILE = BASE_DIR / "logo mayora.png"
 
@@ -27,7 +24,6 @@ ARIMA_FILE = BASE_DIR / "hasil_forecast_arima.csv"
 HORIZON_FILE = BASE_DIR / "hasil_ringkasan_horizon.csv"
 GARCH_FILE = BASE_DIR / "hasil_forecast_garch.csv"
 
-# Palet Mayora: merah merek, arang, dan latar hangat
 INK = "#29262B"
 MAYORA_RED = "#D71920"
 SLATE = "#716B70"
@@ -85,10 +81,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-
-# ==============================================================================
-# FUNGSI UTILITAS & PEMUATAN DATA
-# ==============================================================================
 def _format_rp(value: float, decimals: int = 0) -> str:
     """Format angka ke format Rupiah Indonesia."""
     if pd.isna(value):
@@ -96,7 +88,6 @@ def _format_rp(value: float, decimals: int = 0) -> str:
     formatted = f"{value:,.{decimals}f}"
     formatted = formatted.replace(",", "_").replace(".", ",").replace("_", ".")
     return f"Rp {formatted}"
-
 
 def _apply_plotly_layout(fig: go.Figure, height: int = 380, **kwargs: Any) -> go.Figure:
     """Tata letak grafik Plotly berlatar putih bersih dan mudah dibaca."""
@@ -122,7 +113,6 @@ def _apply_plotly_layout(fig: go.Figure, height: int = 380, **kwargs: Any) -> go
     fig.update_yaxes(showgrid=True, gridcolor=GRID_COLOR, zeroline=False)
     return fig
 
-
 @st.cache_data(show_spinner="Memuat data historis dan hasil pemodelan MYOR...")
 def load_all_data() -> tuple[pd.DataFrame, ...]:
     """Membaca data olahan dan hasil analisis yang diekspor oleh R."""
@@ -140,10 +130,6 @@ def load_all_data() -> tuple[pd.DataFrame, ...]:
         frames[frame_index] = frame.rename(columns={"Estimasi_Tanggal": "Estimasi Tanggal"})
     return tuple(frames)
 
-
-# ==============================================================================
-# LOAD DATA DENGAN PENANGANAN EXCEPTION
-# ==============================================================================
 try:
     hist_df, arima_df, horizon_df, garch_df = load_all_data()
 except FileNotFoundError as exc:
@@ -161,15 +147,10 @@ except Exception as exc:
     )
     st.stop()
 
-
-# ==============================================================================
-# HEADER HALAMAN
-# ==============================================================================
 def render_page_header(section_title: str, section_desc: str) -> None:
     """Header ringkas untuk halaman aktif."""
     st.title(section_title)
     st.markdown(f'<div class="page-description">{html.escape(section_desc)}</div>', unsafe_allow_html=True)
-
 
 def render_kpi_cards(items: list[tuple[str, str, str]]) -> None:
     """Kartu KPI dengan ruang cukup dan hierarki angka yang jelas."""
@@ -184,16 +165,11 @@ def render_kpi_cards(items: list[tuple[str, str, str]]) -> None:
         )
         column.markdown(card, unsafe_allow_html=True)
 
-
 RISK_HORIZON_OPTIONS = {
     "5 hari bursa": 5,
     "10 hari bursa": 10,
 }
 
-
-# ==============================================================================
-# HALAMAN 1: RINGKASAN PASAR & PERGERAKAN HARGA
-# ==============================================================================
 def page_overview() -> None:
     render_page_header(
         "Ringkasan Pasar MYOR",
@@ -239,7 +215,6 @@ def page_overview() -> None:
         ]
     )
 
-    # Grafik 1 (Utama): Tren Harga Saham + Garis Rata-Rata 20 Hari
     with st.container(border=True):
         c_hdr, c_tgl = st.columns([3, 1], vertical_alignment="center")
         with c_hdr:
@@ -301,7 +276,6 @@ def page_overview() -> None:
             alt="Grafik tren harga saham MYOR dan garis Moving Average 20 hari",
         )
 
-    # Grafik 2 (Esensial): Imbal Hasil Harian (%)
     with st.container(border=True):
         st.markdown("**Imbal Hasil Harian (Daily Return)**")
         st.caption("Persentase perubahan harga terhadap penutupan hari bursa sebelumnya")
@@ -342,10 +316,6 @@ def page_overview() -> None:
         )
         st.dataframe(historical_view, hide_index=True, width="stretch", alt="Tabel data historis perdagangan saham MYOR")
 
-
-# ==============================================================================
-# HALAMAN 2: PROYEKSI HARGA KE DEPAN (ARIMA)
-# ==============================================================================
 def page_forecast_price() -> None:
     render_page_header(
         "Proyeksi Harga MYOR",
@@ -469,10 +439,6 @@ def page_forecast_price() -> None:
             alt="Tabel rincian proyeksi harga dan batas interval kepercayaan 95% untuk 14 hari bursa",
         )
 
-
-# ==============================================================================
-# HALAMAN 3: ANALISIS VOLATILITAS & RISIKO (GARCH)
-# ==============================================================================
 def page_forecast_risk() -> None:
     render_page_header(
         "Analisis Volatilitas MYOR",
@@ -510,7 +476,6 @@ def page_forecast_risk() -> None:
     fc_ret_pct = [last_ret] + garch_view["Return_Forecast_Pct"].tolist()
     fc_sig_pct = [last_sigma] + garch_view["Sigma_Forecast_Pct"].tolist()
 
-    # 2 Grafik Utama Berdampingan
     col_l, col_r = st.columns(2)
     with col_l:
         with st.container(border=True):
@@ -579,7 +544,6 @@ def page_forecast_risk() -> None:
                 alt="Grafik proyeksi volatilitas harian saham MYOR",
             )
 
-    # Tabel Proyeksi yang Mudah Dibaca
     with st.container(border=True):
         disp_g = pd.DataFrame(
             {
@@ -614,10 +578,6 @@ def page_forecast_risk() -> None:
             alt="Tabel rincian proyeksi return dan volatilitas harian saham MYOR",
         )
 
-
-# ==============================================================================
-# NAVIGASI & SIDEBAR
-# ==============================================================================
 pages = [
     st.Page(
         page_overview,
