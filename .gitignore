@@ -6,3 +6,9 @@ __pycache__/
 .venv/
 venv/
 intruksi uas.txt
+hasil_akurasi_arima.csv
+hasil_diagnostik.csv
+hasil_pembagian_data.csv
+hasil_perbandingan_arima.csv
+hasil_perbandingan_garch.csv
+hasil_residual_arima.csv
