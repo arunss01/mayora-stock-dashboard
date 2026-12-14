@@ -12,7 +12,7 @@ import streamlit as st
 # KONFIGURASI HALAMAN & KONSTANTA
 # ==============================================================================
 st.set_page_config(
-    page_title="Mayora | Saham & Prediksi",
+    page_title="Mayora | Analisis & Proyeksi Saham",
     page_icon="📈",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -122,13 +122,15 @@ def _apply_plotly_layout(fig: go.Figure, height: int = 380, **kwargs: Any) -> go
     return fig
 
 
-@st.cache_data(show_spinner="Memuat data saham MYOR...")
+@st.cache_data(show_spinner="Memuat data historis dan hasil pemodelan MYOR...")
 def load_all_data() -> tuple[pd.DataFrame, ...]:
     """Membaca data olahan dan hasil analisis yang diekspor oleh R."""
     files = [HIST_DASH_FILE, ARIMA_FILE, HORIZON_FILE, GARCH_FILE]
     for file in files:
         if not file.exists():
-            raise FileNotFoundError(f"Output analisis tidak ditemukan: `{file.name}`. Jalankan Analisis.R untuk membuat ulang keluaran dashboard.")
+            raise FileNotFoundError(
+                f"Berkas hasil analisis tidak ditemukan: `{file.name}`. Jalankan `Analisis.R` untuk memperbarui keluaran dashboard."
+            )
     frames = [pd.read_csv(file) for file in files]
     for frame_index, frame in enumerate(frames):
         for column in ["Date", "Estimasi_Tanggal"]:
@@ -145,14 +147,14 @@ try:
     hist_df, arima_df, horizon_df, garch_df = load_all_data()
 except FileNotFoundError as exc:
     st.error(
-        f"{exc}\n\nPastikan semua file CSV berada di folder yang sama dengan `app.py`.",
-        title="File Data Tidak Ditemukan",
+        f"{exc}\n\nPastikan seluruh berkas CSV berada di direktori yang sama dengan `app.py`.",
+        title="Berkas Data Tidak Ditemukan",
         icon=":material/error:",
     )
     st.stop()
 except Exception as exc:
     st.error(
-        f"Terjadi kesalahan saat membaca data: {exc}",
+        f"Terjadi kesalahan saat memuat data: {exc}",
         title="Gagal Memuat Data",
         icon=":material/warning:",
     )
@@ -160,10 +162,10 @@ except Exception as exc:
 
 
 # ==============================================================================
-# HEADER BANNER KORPORAT
+# HEADER HALAMAN
 # ==============================================================================
 def render_page_header(section_title: str, section_desc: str) -> None:
-    """Header ringkas untuk halaman aktif, tanpa banner merek berulang."""
+    """Header ringkas untuk halaman aktif."""
     st.title(section_title)
     st.markdown(f'<div class="page-description">{html.escape(section_desc)}</div>', unsafe_allow_html=True)
 
@@ -189,36 +191,36 @@ RISK_HORIZON_OPTIONS = {
 
 
 # ==============================================================================
-# HALAMAN 1: RINGKASAN & PERGERAKAN HARGA
+# HALAMAN 1: RINGKASAN PASAR & PERGERAKAN HARGA
 # ==============================================================================
 def page_overview() -> None:
     render_page_header(
-        "Ikhtisar saham MYOR",
-        "Harga, perubahan harian, dan arah pergerakan saham Mayora.",
+        "Ringkasan Pasar MYOR",
+        "Kinerja harga penutupan, imbal hasil harian, dan tren historis saham PT Mayora Indah Tbk.",
     )
 
     date_range = st.date_input(
-        "Periode data",
+        "Periode pengamatan",
         value=(hist_df["Date"].min().date(), hist_df["Date"].max().date()),
         min_value=hist_df["Date"].min().date(),
         max_value=hist_df["Date"].max().date(),
         key="overview_date_range",
-        help="Filter ini hanya berlaku pada grafik dan tabel historis di halaman Ikhtisar.",
+        help="Filter rentang tanggal untuk grafik dan tabel pada halaman Ringkasan Pasar.",
     )
     if date_range is None:
         date_range = ()
     elif not isinstance(date_range, (tuple, list)):
         date_range = (date_range,)
     if len(date_range) == 0 or date_range[0] is None:
-        st.info("Pilih tanggal mulai untuk melihat data historis.")
+        st.info("Pilih tanggal awal periode.")
         return
     if len(date_range) < 2 or date_range[1] is None:
-        st.info("Tanggal mulai sudah dipilih. Silakan pilih tanggal akhir untuk menampilkan rentang data.")
+        st.info("Pilih tanggal akhir periode untuk menampilkan data.")
         return
     start_d, end_d = pd.Timestamp(date_range[0]), pd.Timestamp(date_range[1])
     filtered = hist_df[(hist_df["Date"] >= start_d) & (hist_df["Date"] <= end_d)].copy()
     if filtered.empty:
-        st.info("Tidak ada sesi perdagangan pada rentang ini. Silakan pilih rentang tanggal lain.")
+        st.info("Tidak tersedia data perdagangan pada rentang tanggal yang dipilih.")
         return
 
     latest = filtered.iloc[-1]
@@ -229,31 +231,30 @@ def page_overview() -> None:
 
     render_kpi_cards(
         [
-            ("Harga penutupan", _format_rp(last_price), filtered["Date"].iloc[-1].strftime("Data %d %b %Y")),
-            ("Perubahan harian", f"{last_change:+.2f}%".replace(".", ","), "Perubahan pada sesi terakhir"),
-            ("Ayunan harga 20 hari", f"{vol_daily:.2f}%".replace(".", ","), "Besarnya gerak harga harian"),
-            ("Volume transaksi", last_vol, filtered["Date"].iloc[-1].strftime("Sesi %d %b %Y")),
+            ("Harga Penutupan", _format_rp(last_price), filtered["Date"].iloc[-1].strftime("Per %d %b %Y")),
+            ("Perubahan Harian", f"{last_change:+.2f}%".replace(".", ","), "Terhadap penutupan sebelumnya"),
+            ("Volatilitas 20 Hari", f"{vol_daily:.2f}%".replace(".", ","), "Simpangan baku return harian"),
+            ("Volume Perdagangan", last_vol, filtered["Date"].iloc[-1].strftime("Sesi %d %b %Y")),
         ]
     )
+
     # Grafik 1 (Utama): Tren Harga Saham + Garis Rata-Rata 20 Hari
     with st.container(border=True):
         c_hdr, c_tgl = st.columns([3, 1], vertical_alignment="center")
         with c_hdr:
-            st.markdown("**Pergerakan harga**")
-            st.caption(
-                "Harga penutupan dan rata-rata bergerak 20 hari"
-            )
+            st.markdown("**Tren Harga Saham**")
+            st.caption("Harga penutupan harian dan Moving Average 20 hari (MA20)")
         with c_tgl:
             chart_mode = st.segmented_control(
-                "Tampilan grafik",
-                options=["Garis", "Lilin"],
+                "Jenis grafik",
+                options=["Garis", "Candlestick"],
                 default="Garis",
                 label_visibility="collapsed",
-                key="desc_chart_mode",
+                key="price_chart_mode",
             )
 
         fig_price = go.Figure()
-        if chart_mode == "Lilin":
+        if chart_mode == "Candlestick":
             fig_price.add_trace(
                 go.Candlestick(
                     x=filtered["Date"],
@@ -282,7 +283,7 @@ def page_overview() -> None:
                 x=filtered["Date"],
                 y=filtered["MA20"],
                 mode="lines",
-                name="Rata-rata 20 hari",
+                name="Moving Average 20 Hari (MA20)",
                 line=dict(color=GOLD, width=2.1),
             )
         )
@@ -290,21 +291,19 @@ def page_overview() -> None:
             fig_price,
             height=390,
             xaxis_title="Tanggal",
-            yaxis_title="Harga Saham (Rp)",
+            yaxis_title="Harga (Rp)",
             xaxis_rangeslider_visible=False,
         )
         st.plotly_chart(
             fig_price,
             width="stretch",
-            alt="Grafik tren harga saham MYOR dan garis rata-rata 20 hari",
+            alt="Grafik tren harga saham MYOR dan garis Moving Average 20 hari",
         )
 
-    # Grafik 2 (Esensial): Perubahan Naik-Turun Harian (%)
+    # Grafik 2 (Esensial): Imbal Hasil Harian (%)
     with st.container(border=True):
-        st.markdown("**Perubahan harian**")
-        st.caption(
-            "Persentase perubahan harga penutupan dari sesi sebelumnya"
-        )
+        st.markdown("**Imbal Hasil Harian (Daily Return)**")
+        st.caption("Persentase perubahan harga terhadap penutupan hari bursa sebelumnya")
         ret_df = filtered.dropna(subset=["Daily_Return_Pct"]).copy()
         ret_pct = ret_df["Daily_Return_Pct"]
         colors = [GREEN if v >= 0 else RED for v in ret_pct]
@@ -314,21 +313,21 @@ def page_overview() -> None:
             go.Bar(
                 x=ret_df["Date"],
                 y=ret_pct,
-                name="Perubahan Harian (%)",
+                name="Return Harian",
                 marker_color=colors,
             )
         )
         fig_ret.add_hline(y=0, line_color=SLATE, line_width=1.2)
         _apply_plotly_layout(
-            fig_ret, height=300, xaxis_title="Tanggal", yaxis_title="Perubahan (%)"
+            fig_ret, height=300, xaxis_title="Tanggal", yaxis_title="Return (%)"
         )
         st.plotly_chart(
             fig_ret,
             width="stretch",
-            alt="Grafik perubahan persentase harga harian saham MYOR",
+            alt="Grafik imbal hasil harian saham MYOR",
         )
 
-    with st.expander("Lihat Data Historis pada Rentang Terpilih"):
+    with st.expander("Data Historis Perdagangan"):
         historical_view = filtered[["Date", "Open", "High", "Low", "Price", "Volume_Label", "Change_Pct"]].rename(
             columns={
                 "Date": "Tanggal",
@@ -340,20 +339,20 @@ def page_overview() -> None:
                 "Change_Pct": "Perubahan (%)",
             }
         )
-        st.dataframe(historical_view, hide_index=True, width="stretch", alt="Data historis saham MYOR")
+        st.dataframe(historical_view, hide_index=True, width="stretch", alt="Tabel data historis perdagangan saham MYOR")
 
 
 # ==============================================================================
-# HALAMAN 2: PREDIKSI HARGA KE DEPAN (ARIMA)
+# HALAMAN 2: PROYEKSI HARGA KE DEPAN (ARIMA)
 # ==============================================================================
 def page_forecast_price() -> None:
     render_page_header(
-        "Kisaran harga ke depan",
-        "Kisaran perkiraan MYOR untuk 5, 10, dan 14 hari bursa.",
+        "Proyeksi Harga MYOR",
+        "Estimasi pergerakan harga dan interval kepercayaan untuk horizon 5, 10, dan 14 hari bursa.",
     )
 
     last_price = float(hist_df["Price"].iloc[-1])
-    st.caption(f"Harga terakhir: {_format_rp(last_price)} | {hist_df['Date'].iloc[-1].strftime('%d %b %Y')}")
+    st.caption(f"Harga penutupan terakhir: {_format_rp(last_price)} | {hist_df['Date'].iloc[-1].strftime('%d %b %Y')}")
 
     horizon_columns = st.columns(3, gap="medium")
     for column, (_, scenario) in zip(horizon_columns, horizon_df.iterrows()):
@@ -362,9 +361,9 @@ def page_forecast_price() -> None:
         upper_change = f"{scenario['Perubahan_Atas_Pct']:+.1f}%".replace(".", ",")
         card = (
             '<div class="scenario-card">'
-            f'<div class="scenario-period">{days} hari bursa | {scenario["Estimasi Tanggal"].strftime("%d %b %Y")}</div>'
+            f'<div class="scenario-period">Horizon {days} hari bursa | {scenario["Estimasi Tanggal"].strftime("%d %b %Y")}</div>'
             f'<div class="scenario-range-main">{_format_rp(float(scenario["Batas_Bawah"]))} – {_format_rp(float(scenario["Batas_Atas"]))}</div>'
-            f'<div class="scenario-change">{lower_change} / {upper_change} vs harga terakhir</div>'
+            f'<div class="scenario-change">{lower_change} s.d. {upper_change} dari harga terakhir</div>'
             '</div>'
         )
         column.markdown(card, unsafe_allow_html=True)
@@ -372,7 +371,7 @@ def page_forecast_price() -> None:
     st.markdown('<div class="forecast-section-gap"></div>', unsafe_allow_html=True)
     arima_view = arima_df.copy()
     with st.container(border=True):
-        st.markdown("**Harga sebelumnya dan kisaran perkiraan**")
+        st.markdown("**Data Historis dan Proyeksi Harga**")
         hist_90 = hist_df.tail(90).copy()
         last_hist_date = hist_90["Date"].iloc[-1]
         last_hist_price = float(hist_90["Price"].iloc[-1])
@@ -393,7 +392,7 @@ def page_forecast_price() -> None:
                 fillcolor=RED_FILL_95,
                 line=dict(color="rgba(255,255,255,0)"),
                 hoverinfo="skip",
-                name="Kisaran luar",
+                name="Interval Kepercayaan 95%",
             )
         )
         fig_arima.add_trace(
@@ -404,7 +403,7 @@ def page_forecast_price() -> None:
                 fillcolor=ORANGE_FILL_80,
                 line=dict(color="rgba(255,255,255,0)"),
                 hoverinfo="skip",
-                name="Kisaran dalam",
+                name="Interval Kepercayaan 80%",
             )
         )
         fig_arima.add_trace(
@@ -412,7 +411,7 @@ def page_forecast_price() -> None:
                 x=hist_90["Date"],
                 y=hist_90["Price"],
                 mode="lines",
-                name="Harga sebelumnya",
+                name="Harga Historis",
                 line=dict(color=BLUE, width=2.3),
             )
         )
@@ -421,7 +420,7 @@ def page_forecast_price() -> None:
                 x=fc_dates,
                 y=fc_point,
                 mode="lines+markers",
-                name="Perkiraan harga",
+                name="Estimasi Titik",
                 line=dict(color=RED, width=2.4, dash="dash"),
                 marker=dict(size=5, color=RED),
             )
@@ -430,26 +429,27 @@ def page_forecast_price() -> None:
         st.plotly_chart(
             fig_arima,
             width="stretch",
-            alt="Riwayat harga saham MYOR dan kisaran perkiraan harga ke depan",
+            alt="Grafik harga historis saham MYOR dan proyeksi harga ke depan",
         )
+
     with st.container(border=True):
         disp_a = pd.DataFrame(
             {
                 "Hari ke-": arima_view["Hari"],
                 "Tanggal Bursa": arima_view["Estimasi Tanggal"].dt.strftime("%d %b %Y"),
-                "Perkiraan Harga (Rp)": arima_view["Point Forecast"],
-                "Kisaran bawah (Rp)": arima_view["Lo 95"],
-                "Kisaran atas (Rp)": arima_view["Hi 95"],
+                "Estimasi Harga (Rp)": arima_view["Point Forecast"],
+                "Batas Bawah 95% (Rp)": arima_view["Lo 95"],
+                "Batas Atas 95% (Rp)": arima_view["Hi 95"],
             }
         )
         h_col, b_col = st.columns([3, 1], vertical_alignment="center")
         with h_col:
-            st.markdown("**Rincian 14 hari bursa**")
+            st.markdown("**Rincian Proyeksi 14 Hari Bursa**")
         with b_col:
             st.download_button(
-                label="Unduh rincian",
+                label="Unduh CSV",
                 data=disp_a.to_csv(index=False).encode("utf-8"),
-                file_name="prediksi_harga_myor.csv",
+                file_name="proyeksi_harga_myor.csv",
                 mime="text/csv",
                 icon=":material/download:",
                 width="stretch",
@@ -461,34 +461,35 @@ def page_forecast_price() -> None:
             hide_index=True,
             width="stretch",
             column_config={
-                "Perkiraan Harga (Rp)": st.column_config.NumberColumn(format="%.2f"),
-                "Kisaran bawah (Rp)": st.column_config.NumberColumn(format="%.2f"),
-                "Kisaran atas (Rp)": st.column_config.NumberColumn(format="%.2f"),
+                "Estimasi Harga (Rp)": st.column_config.NumberColumn(format="%.2f"),
+                "Batas Bawah 95% (Rp)": st.column_config.NumberColumn(format="%.2f"),
+                "Batas Atas 95% (Rp)": st.column_config.NumberColumn(format="%.2f"),
             },
-            alt="Rincian perkiraan harga dan kisarannya untuk 14 hari bursa",
+            alt="Tabel rincian proyeksi harga dan batas interval kepercayaan 95% untuk 14 hari bursa",
         )
 
+
 # ==============================================================================
-# HALAMAN 3: PERKIRAAN RISIKO & VOLATILITAS (GARCH)
+# HALAMAN 3: ANALISIS VOLATILITAS & RISIKO (GARCH)
 # ==============================================================================
 def page_forecast_risk() -> None:
     render_page_header(
-        "Gejolak harga",
-        "Lihat perkiraan perubahan harian dan besar-kecilnya ayunan harga MYOR.",
+        "Analisis Volatilitas MYOR",
+        "Proyeksi imbal hasil harian dan tingkat fluktuasi risiko harga saham.",
     )
 
     horizon_label = st.segmented_control(
-        "Periode perkiraan",
+        "Horizon proyeksi",
         options=list(RISK_HORIZON_OPTIONS.keys()),
         default="10 hari bursa",
         key="risk_forecast_horizon",
-        help="Pilih jumlah hari bursa yang ingin dilihat.",
+        help="Pilih jumlah hari bursa untuk menampilkan proyeksi return dan volatilitas.",
     )
     horizon = RISK_HORIZON_OPTIONS[horizon_label]
     garch_horizon = min(horizon, len(garch_df))
     garch_view = garch_df.head(garch_horizon).copy()
     if horizon > len(garch_df):
-        st.caption(f"Data perkiraan tersedia sampai {len(garch_df)} hari bursa; halaman ini menampilkan seluruh periode yang tersedia.")
+        st.caption(f"Data proyeksi tersedia hingga {len(garch_df)} hari bursa; menampilkan seluruh horizon yang tersedia.")
 
     hist_60 = hist_df.dropna(subset=["Daily_Return_Pct"]).tail(60).copy()
     last_date = hist_60["Date"].iloc[-1]
@@ -498,9 +499,9 @@ def page_forecast_risk() -> None:
 
     render_kpi_cards(
         [
-            ("Ayunan harga terkini", f"{last_sigma:.2f}%".replace(".", ","), "Ringkasan pergerakan terbaru"),
-            ("Perkiraan perubahan", f"{float(last_garch['Return_Forecast_Pct']):+.3f}%".replace(".", ","), f"Hari bursa ke-{garch_horizon}"),
-            ("Perkiraan ayunan harga", f"{float(last_garch['Sigma_Forecast_Pct']):.2f}%".replace(".", ","), f"Per sesi · hari ke-{garch_horizon}"),
+            ("Volatilitas Terkini", f"{last_sigma:.2f}%".replace(".", ","), "Volatilitas bergulir 20 hari"),
+            ("Proyeksi Return Harian", f"{float(last_garch['Return_Forecast_Pct']):+.3f}%".replace(".", ","), f"Hari bursa ke-{garch_horizon}"),
+            ("Proyeksi Volatilitas", f"{float(last_garch['Sigma_Forecast_Pct']):.2f}%".replace(".", ","), f"Per sesi · hari ke-{garch_horizon}"),
         ]
     )
 
@@ -512,15 +513,15 @@ def page_forecast_risk() -> None:
     col_l, col_r = st.columns(2)
     with col_l:
         with st.container(border=True):
-            st.markdown(f"**Perkiraan perubahan harian · {garch_horizon} hari**")
-            st.caption("Grafik ini menunjukkan perkiraan perubahan harian, bukan harga penutupan.")
+            st.markdown(f"**Proyeksi Imbal Hasil Harian · {garch_horizon} Hari Bursa**")
+            st.caption("Menunjukkan estimasi perubahan persentase harian (daily return), bukan level harga.")
             fig_g_ret = go.Figure()
             fig_g_ret.add_trace(
                 go.Scatter(
                     x=hist_60["Date"],
                     y=hist_60["Daily_Return_Pct"],
                     mode="lines",
-                    name="Perubahan sebelumnya",
+                    name="Return Historis",
                     line=dict(color=BLUE, width=1.8),
                 )
             )
@@ -529,32 +530,32 @@ def page_forecast_risk() -> None:
                     x=fc_dates_g,
                     y=fc_ret_pct,
                     mode="lines+markers",
-                    name="Perubahan perkiraan",
+                    name="Proyeksi Return",
                     line=dict(color=ORANGE, width=2.4, dash="dash"),
                     marker=dict(size=6, color=ORANGE),
                 )
             )
             fig_g_ret.add_hline(y=0, line_dash="dot", line_color=RED, line_width=1.2)
             _apply_plotly_layout(
-                fig_g_ret, height=350, xaxis_title="Tanggal", yaxis_title="Perubahan harian (%)"
+                fig_g_ret, height=350, xaxis_title="Tanggal", yaxis_title="Return Harian (%)"
             )
             st.plotly_chart(
                 fig_g_ret,
                 width="stretch",
-                alt="Perkiraan perubahan harian saham MYOR beberapa hari ke depan",
+                alt="Grafik proyeksi imbal hasil harian saham MYOR",
             )
 
     with col_r:
         with st.container(border=True):
-            st.markdown(f"**Besar-kecilnya ayunan harga · {garch_horizon} hari**")
-            st.caption("Nilai yang lebih tinggi menunjukkan perkiraan ayunan harga harian yang lebih besar.")
+            st.markdown(f"**Proyeksi Volatilitas Harian · {garch_horizon} Hari Bursa**")
+            st.caption("Nilai lebih tinggi mengindikasikan fluktuasi harga harian yang lebih lebar.")
             fig_g_sig = go.Figure()
             fig_g_sig.add_trace(
                 go.Scatter(
                     x=hist_60["Date"],
                     y=hist_60["Rolling_Vol_20_Pct"],
                     mode="lines",
-                    name="Ayunan sebelumnya",
+                    name="Volatilitas Historis",
                     line=dict(color=SLATE, width=1.8),
                 )
             )
@@ -563,38 +564,38 @@ def page_forecast_risk() -> None:
                     x=fc_dates_g,
                     y=fc_sig_pct,
                     mode="lines+markers",
-                    name="Perkiraan ayunan",
+                    name="Proyeksi Volatilitas",
                     line=dict(color=RED, width=2.5),
                     marker=dict(size=6, color=RED),
                 )
             )
             _apply_plotly_layout(
-                fig_g_sig, height=350, xaxis_title="Tanggal", yaxis_title="Perkiraan ayunan (%)"
+                fig_g_sig, height=350, xaxis_title="Tanggal", yaxis_title="Volatilitas (%)"
             )
             st.plotly_chart(
                 fig_g_sig,
                 width="stretch",
-                alt="Perkiraan besarnya ayunan harga harian saham MYOR",
+                alt="Grafik proyeksi volatilitas harian saham MYOR",
             )
 
-    # Tabel Prediksi yang Mudah Dibaca
+    # Tabel Proyeksi yang Mudah Dibaca
     with st.container(border=True):
         disp_g = pd.DataFrame(
             {
                 "Hari ke-": garch_view["Hari"],
                 "Tanggal Bursa": garch_view["Estimasi Tanggal"].dt.strftime("%d %b %Y"),
-                "Perkiraan perubahan (%)": garch_view["Return_Forecast_Pct"],
-                "Perkiraan ayunan harian (%)": garch_view["Sigma_Forecast_Pct"],
+                "Proyeksi Return Harian (%)": garch_view["Return_Forecast_Pct"],
+                "Proyeksi Volatilitas (%)": garch_view["Sigma_Forecast_Pct"],
             }
         )
         hdr_g, btn_g = st.columns([3, 1], vertical_alignment="center")
         with hdr_g:
-            st.markdown(f"**Ringkasan perubahan dan ayunan harga · {garch_horizon} hari ke depan**")
+            st.markdown(f"**Rincian Proyeksi Return dan Volatilitas · {garch_horizon} Hari Bursa**")
         with btn_g:
             st.download_button(
-                label="Unduh ringkasan",
+                label="Unduh CSV",
                 data=disp_g.to_csv(index=False).encode("utf-8"),
-                file_name="perkiraan_perubahan_harga_myor.csv",
+                file_name="proyeksi_volatilitas_myor.csv",
                 mime="text/csv",
                 icon=":material/download:",
                 width="stretch",
@@ -606,34 +607,37 @@ def page_forecast_risk() -> None:
             hide_index=True,
             width="stretch",
             column_config={
-                "Perkiraan perubahan (%)": st.column_config.NumberColumn(format="%.4f%%"),
-                "Perkiraan ayunan harian (%)": st.column_config.NumberColumn(format="%.4f%%"),
+                "Proyeksi Return Harian (%)": st.column_config.NumberColumn(format="%.4f%%"),
+                "Proyeksi Volatilitas (%)": st.column_config.NumberColumn(format="%.4f%%"),
             },
-            alt="Tabel perkiraan perubahan dan ayunan harga harian saham MYOR",
+            alt="Tabel rincian proyeksi return dan volatilitas harian saham MYOR",
         )
 
+
+# ==============================================================================
+# NAVIGASI & SIDEBAR
 # ==============================================================================
 pages = [
     st.Page(
         page_overview,
-        title="Ikhtisar",
+        title="Ringkasan Pasar",
         icon=":material/home:",
-        url_path="ikhtisar",
-        help="Harga dan pergerakan saham MYOR.",
+        url_path="ringkasan-pasar",
+        help="Kinerja harga dan volume perdagangan historis saham MYOR.",
     ),
     st.Page(
         page_forecast_price,
-        title="Prediksi Harga",
+        title="Proyeksi Harga",
         icon=":material/trending_up:",
-        url_path="prediksi-harga",
-        help="Perkiraan harga dan rentang ketidakpastiannya.",
+        url_path="proyeksi-harga",
+        help="Estimasi harga dan interval kepercayaan ke depan.",
     ),
     st.Page(
         page_forecast_risk,
-        title="Gejolak Harga",
+        title="Analisis Volatilitas",
         icon=":material/show_chart:",
-        url_path="gejolak-harga",
-        help="Perkiraan perubahan dan ayunan harga saham.",
+        url_path="analisis-volatilitas",
+        help="Proyeksi imbal hasil harian dan fluktuasi risiko saham.",
     ),
 ]
 
@@ -644,17 +648,17 @@ with st.sidebar:
     if LOGO_FILE.exists():
         logo_column.image(str(LOGO_FILE), width=68)
     brand_column.markdown(
-        '<div class="brand-name">Mayora | Saham &amp; Prediksi</div><div class="brand-sub">Informasi saham MYOR</div>',
+        '<div class="brand-name">Mayora | Saham &amp; Proyeksi</div><div class="brand-sub">Dasbor Analisis Saham MYOR</div>',
         unsafe_allow_html=True,
     )
     st.divider()
-    st.page_link(pages[0], label="Ikhtisar", icon=":material/home:")
-    st.page_link(pages[1], label="Prediksi Harga", icon=":material/trending_up:")
-    st.page_link(pages[2], label="Gejolak Harga", icon=":material/show_chart:")
+    st.page_link(pages[0], label="Ringkasan Pasar", icon=":material/home:")
+    st.page_link(pages[1], label="Proyeksi Harga", icon=":material/trending_up:")
+    st.page_link(pages[2], label="Analisis Volatilitas", icon=":material/show_chart:")
     st.divider()
     st.caption(
-        f"Data terakhir · {hist_df['Date'].iloc[-1].strftime('%d %b %Y')}\n\n"
-        f"{len(hist_df)} sesi pengamatan"
+        f"Pembaruan data · {hist_df['Date'].iloc[-1].strftime('%d %b %Y')}\n\n"
+        f"{len(hist_df)} hari bursa"
     )
 
 current_page.run()
