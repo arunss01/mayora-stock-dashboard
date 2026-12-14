@@ -5,7 +5,6 @@ __pycache__/
 .streamlit/secrets.toml
 .venv/
 venv/
-intruksi uas.txt
 hasil_akurasi_arima.csv
 hasil_diagnostik.csv
 hasil_pembagian_data.csv

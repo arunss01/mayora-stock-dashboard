@@ -1,0 +1,48 @@
+FINAL PROJECT
+ANALISIS RUNTUN WAKTU
+PROGRAM STUDI SAINS DATA 2026
+
+Ujian Akhir Semester berupa project kelompok untuk mengaplikasikan model – model
+deret waktu pada bidang ekonomi atau bisnis. Berikut intruksi pengerjaan pada project
+kelompok UAS runtun waktu.
+1. Mahasiswa membuat kelompok dengan anggota 5 mahasiswa
+2. Mahasiswa mencari data di UMKM atau bisnis atau perusahaan yang laporan keuangan
+atau sahamnya terdaftar di IPO kemudian lakukan pendataan pada data yang berpola
+data runtun waktu dan data-data yang relevan untuk analisis UMKM tersebut
+3. Data yang digunakan minimal 50 data
+4. Mahasiswa melakukan analisis runtun waktu sesuai dengan pola data yang didapatkan
+dari observasi
+5. Mahasiswa membuat dashboard untuk mendeskripsikan keadaan
+UMKM/bisnis/perusahaan tersebut
+6. Dashboard berisi mengenai analisis deskripsi dan analisis runtun waktu
+7. Mahasiswa laporan akademik yang terdiri dari :
+a) Permasalahan : jelaskan masalah / latar belakang berdasarkan kondisi UMKM/
+bisnis/ perusahaan
+b) Analisis : jelaskan variabel, metode analisis , dan alasan kenapa menggunakan
+analisis tersebut
+c) Kesimpulan : kesimpulan yang didapat berdasarkan hasil analisis / rekomendasi
+untuk permasalahan yang dibahas pada poin a
+d) kode R/Phyton
+e) Sertakan pula referensi minimal 10
+f) Lampiran
+g) Dashboard dan laporan dikumpulkan pada Kamis, 17 Desember 2026 pukul 23.59 di
+Google Classroom
+h) Dashboard dikumpulkan menggunakan link dan laporan berupa pdf dengan penamaan
+: Laporan Akhir_SDT5.2026.No Kelompok
+i) Mahasiswa melakukan presentasi hasil project pada pada Jumat, 18 Desember 2026
+sesuai dengan jam kuliah
+
+KETENTUAN LAPORAN AKADEMIK
+
+1. Laporan Akademik ditulis dengan format menggunakan TNR ukuran 12pt dan spacing
+1.5 dengan maksimal 6000 kata.
+2. Sertakan tabel dan grafik secara sistematis untuk mendukung laporan
+3. Analisis dilakukan secara sistematis : tuliskan langkah – langkah analisisnya disertai
+dengan diagram alir
+4. Hasil mencakup pembahasan mengenai permasalahan dan implikasi variabel terhadap
+hasil analisis
+5. Kesimpulan menjawab permasalahan, tuliskan dalam bentuk poin
+6. Referensi yang digunakan minimal 5 tahun terakhir untuk artikel jurnal dan 10 tahun
+untuk buku
+7. Referensi yang digunakan menggunakan APA 7th edition
+8. Lampiran : (i) Lampiran Dataset (ii) Kode R/Phyton
