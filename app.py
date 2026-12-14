@@ -73,11 +73,10 @@ st.markdown(
     .kpi-label { color: #716B70; font-size: .82rem; font-weight: 650; line-height: 1.3; }
     .kpi-value { color: #29262B; font-size: clamp(1.35rem, 1.9vw, 2rem); font-weight: 760; letter-spacing: -.035em; line-height: 1.2; margin-top: 12px; overflow-wrap: anywhere; }
     .kpi-detail { color: #8A8388; font-size: .79rem; line-height: 1.35; margin-top: 8px; }
-    .scenario-card { min-height: 154px; height: 100%; background: #FFFFFF; border: 1px solid #EAE5DF; border-top: 3px solid #D71920; border-radius: 14px; padding: 18px 20px 16px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
+    .scenario-card { min-height: 132px; height: 100%; background: #FFFFFF; border: 1px solid #EAE5DF; border-top: 3px solid #D71920; border-radius: 14px; padding: 17px 20px 15px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
     .scenario-period { color: #716B70; font-size: .82rem; font-weight: 700; }
-    .scenario-range-main { color: #29262B; font-size: clamp(1.05rem, 1.35vw, 1.38rem); font-weight: 760; letter-spacing: -.025em; margin-top: 17px; white-space: nowrap; }
-    .scenario-change { color: #716B70; font-size: .82rem; line-height: 1.4; margin-top: 12px; }
-    .forecast-note { margin: 16px 0 22px; padding: 14px 18px; background: #FFF7F3; border-left: 4px solid #D71920; border-radius: 0 10px 10px 0; color: #514A4D; font-size: .92rem; line-height: 1.55; }
+    .scenario-range-main { color: #29262B; font-size: clamp(1.05rem, 1.35vw, 1.38rem); font-weight: 760; letter-spacing: -.025em; margin-top: 19px; white-space: nowrap; }
+    .scenario-change { color: #716B70; font-size: .82rem; line-height: 1.4; margin-top: 9px; }
     .section-label { color: #B3181E; font-size: .73rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
     </style>
     """,
@@ -349,11 +348,11 @@ def page_overview() -> None:
 def page_forecast_price() -> None:
     render_page_header(
         "Kisaran harga ke depan",
-        "Bandingkan perkiraan dan kemungkinan rentang harga untuk 5, 10, dan 14 hari bursa.",
+        "Kisaran perkiraan MYOR untuk 5, 10, dan 14 hari bursa.",
     )
 
     last_price = float(hist_df["Price"].iloc[-1])
-    st.caption(f"Harga acuan: {_format_rp(last_price)} | data {hist_df['Date'].iloc[-1].strftime('%d %b %Y')}")
+    st.caption(f"Harga terakhir: {_format_rp(last_price)} | {hist_df['Date'].iloc[-1].strftime('%d %b %Y')}")
 
     horizon_columns = st.columns(3, gap="medium")
     for column, (_, scenario) in zip(horizon_columns, horizon_df.iterrows()):
@@ -362,25 +361,16 @@ def page_forecast_price() -> None:
         upper_change = f"{scenario['Perubahan_Atas_Pct']:+.1f}%".replace(".", ",")
         card = (
             '<div class="scenario-card">'
-            f'<div class="scenario-period">{days} hari bursa - sampai {scenario["Estimasi Tanggal"].strftime("%d %b %Y")}</div>'
+            f'<div class="scenario-period">{days} hari bursa | {scenario["Estimasi Tanggal"].strftime("%d %b %Y")}</div>'
             f'<div class="scenario-range-main">{_format_rp(float(scenario["Batas_Bawah"]))} sampai {_format_rp(float(scenario["Batas_Atas"]))}</div>'
-            '<div class="scenario-change">Kisaran harga yang mungkin</div>'
-            f'<div class="scenario-change">Dari harga acuan: {lower_change} hingga {upper_change}</div>'
+            f'<div class="scenario-change">{lower_change} sampai {upper_change} vs harga terakhir</div>'
             '</div>'
         )
         column.markdown(card, unsafe_allow_html=True)
 
-    st.markdown(
-        '<div class="forecast-note"><strong>Cara membaca:</strong> pada hasil ini, angka perkiraan tengah hampir sama untuk semua periode. Bandingkan kisaran harga dan jaraknya dari harga acuan untuk melihat seberapa lebar ruang pergerakan yang mungkin. Kisaran ini bukan target harga pasti.</div>',
-        unsafe_allow_html=True,
-    )
-
     arima_view = arima_df.copy()
     with st.container(border=True):
-        st.markdown("**Riwayat harga dan kisaran ke depan**")
-        st.caption(
-            "Garis gelap menunjukkan harga sebelumnya. Garis merah menunjukkan perkiraan harga; area berwarna menunjukkan rentang harga yang mungkin."
-        )
+        st.markdown("**Harga sebelumnya dan kisaran perkiraan**")
         hist_90 = hist_df.tail(90).copy()
         last_hist_date = hist_90["Date"].iloc[-1]
         last_hist_price = float(hist_90["Price"].iloc[-1])
@@ -401,7 +391,7 @@ def page_forecast_price() -> None:
                 fillcolor=RED_FILL_95,
                 line=dict(color="rgba(255,255,255,0)"),
                 hoverinfo="skip",
-                name="Kisaran lebih luas",
+                name="Kisaran luar",
             )
         )
         fig_arima.add_trace(
@@ -412,7 +402,7 @@ def page_forecast_price() -> None:
                 fillcolor=ORANGE_FILL_80,
                 line=dict(color="rgba(255,255,255,0)"),
                 hoverinfo="skip",
-                name="Kisaran lebih dekat",
+                name="Kisaran dalam",
             )
         )
         fig_arima.add_trace(
@@ -440,8 +430,6 @@ def page_forecast_price() -> None:
             width="stretch",
             alt="Riwayat harga saham MYOR dan kisaran perkiraan harga ke depan",
         )
-        st.caption("Kisaran menggambarkan kemungkinan hasil berdasarkan pola data sebelumnya; harga nyata dapat berada di luar kisaran.")
-
     with st.container(border=True):
         disp_a = pd.DataFrame(
             {
