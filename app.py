@@ -69,14 +69,15 @@ st.markdown(
     .brand-sub { color: #C9C2C8; font-size: .76rem; margin-top: 4px; }
     .page-kicker { color: #B3181E; font-size: .76rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 .35rem; }
     .page-description { color: #716B70; font-size: 1rem; margin-top: -.55rem; margin-bottom: 1.3rem; }
-    .kpi-card { min-height: 132px; background: #FFFFFF; border: 1px solid #EAE5DF; border-top: 3px solid #D71920; border-radius: 14px; padding: 17px 19px 15px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
+    .kpi-card { min-height: 132px; background: #FFFFFF; border: 1px solid #EAE5DF; border-radius: 14px; padding: 17px 19px 15px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
     .kpi-label { color: #716B70; font-size: .82rem; font-weight: 650; line-height: 1.3; }
     .kpi-value { color: #29262B; font-size: clamp(1.35rem, 1.9vw, 2rem); font-weight: 760; letter-spacing: -.035em; line-height: 1.2; margin-top: 12px; overflow-wrap: anywhere; }
     .kpi-detail { color: #8A8388; font-size: .79rem; line-height: 1.35; margin-top: 8px; }
-    .scenario-card { min-height: 132px; height: 100%; background: #FFFFFF; border: 1px solid #EAE5DF; border-top: 3px solid #D71920; border-radius: 14px; padding: 17px 20px 15px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
+    .scenario-card { min-height: 132px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #EAE5DF; border-radius: 14px; padding: 17px 20px 15px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
     .scenario-period { color: #716B70; font-size: .82rem; font-weight: 700; }
     .scenario-range-main { color: #29262B; font-size: clamp(1.05rem, 1.35vw, 1.38rem); font-weight: 760; letter-spacing: -.025em; margin-top: 19px; white-space: nowrap; }
     .scenario-change { color: #716B70; font-size: .82rem; line-height: 1.4; margin-top: 9px; }
+    .forecast-section-gap { height: 20px; }
     .section-label { color: #B3181E; font-size: .73rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
     </style>
     """,
@@ -362,12 +363,13 @@ def page_forecast_price() -> None:
         card = (
             '<div class="scenario-card">'
             f'<div class="scenario-period">{days} hari bursa | {scenario["Estimasi Tanggal"].strftime("%d %b %Y")}</div>'
-            f'<div class="scenario-range-main">{_format_rp(float(scenario["Batas_Bawah"]))} sampai {_format_rp(float(scenario["Batas_Atas"]))}</div>'
-            f'<div class="scenario-change">{lower_change} sampai {upper_change} vs harga terakhir</div>'
+            f'<div class="scenario-range-main">{_format_rp(float(scenario["Batas_Bawah"]))} – {_format_rp(float(scenario["Batas_Atas"]))}</div>'
+            f'<div class="scenario-change">{lower_change} / {upper_change} vs harga terakhir</div>'
             '</div>'
         )
         column.markdown(card, unsafe_allow_html=True)
 
+    st.markdown('<div class="forecast-section-gap"></div>', unsafe_allow_html=True)
     arima_view = arima_df.copy()
     with st.container(border=True):
         st.markdown("**Harga sebelumnya dan kisaran perkiraan**")
