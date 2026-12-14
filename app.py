@@ -73,11 +73,11 @@ st.markdown(
     .kpi-label { color: #716B70; font-size: .82rem; font-weight: 650; line-height: 1.3; }
     .kpi-value { color: #29262B; font-size: clamp(1.35rem, 1.9vw, 2rem); font-weight: 760; letter-spacing: -.035em; line-height: 1.2; margin-top: 12px; overflow-wrap: anywhere; }
     .kpi-detail { color: #8A8388; font-size: .79rem; line-height: 1.35; margin-top: 8px; }
-    .scenario-card { min-height: 188px; height: 100%; background: #FFFFFF; border: 1px solid #EAE5DF; border-top: 3px solid #D71920; border-radius: 14px; padding: 19px 20px 17px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
+    .scenario-card { min-height: 154px; height: 100%; background: #FFFFFF; border: 1px solid #EAE5DF; border-top: 3px solid #D71920; border-radius: 14px; padding: 18px 20px 16px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
     .scenario-period { color: #716B70; font-size: .82rem; font-weight: 700; }
-    .scenario-price { color: #29262B; font-size: clamp(1.2rem, 1.5vw, 1.55rem); font-weight: 760; letter-spacing: -.03em; margin-top: 13px; white-space: nowrap; }
-    .scenario-range { color: #29262B; font-size: 1rem; font-weight: 650; margin-top: 8px; white-space: nowrap; }
-    .scenario-change { color: #716B70; font-size: .82rem; line-height: 1.4; margin-top: 8px; }
+    .scenario-range-main { color: #29262B; font-size: clamp(1.05rem, 1.35vw, 1.38rem); font-weight: 760; letter-spacing: -.025em; margin-top: 17px; white-space: nowrap; }
+    .scenario-change { color: #716B70; font-size: .82rem; line-height: 1.4; margin-top: 12px; }
+    .forecast-note { margin: 16px 0 22px; padding: 14px 18px; background: #FFF7F3; border-left: 4px solid #D71920; border-radius: 0 10px 10px 0; color: #514A4D; font-size: .92rem; line-height: 1.55; }
     .section-label { color: #B3181E; font-size: .73rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
     </style>
     """,
@@ -363,18 +363,16 @@ def page_forecast_price() -> None:
         card = (
             '<div class="scenario-card">'
             f'<div class="scenario-period">{days} hari bursa - sampai {scenario["Estimasi Tanggal"].strftime("%d %b %Y")}</div>'
-            f'<div class="scenario-price">{_format_rp(float(scenario["Harga_Tengah"]), 2)}</div>'
-            '<div class="scenario-change">Perkiraan harga tengah</div>'
-            f'<div class="scenario-range">{_format_rp(float(scenario["Batas_Bawah"]))} sampai {_format_rp(float(scenario["Batas_Atas"]))}</div>'
-            '<div class="scenario-change">Kisaran harga</div>'
+            f'<div class="scenario-range-main">{_format_rp(float(scenario["Batas_Bawah"]))} sampai {_format_rp(float(scenario["Batas_Atas"]))}</div>'
+            '<div class="scenario-change">Kisaran harga yang mungkin</div>'
             f'<div class="scenario-change">Dari harga acuan: {lower_change} hingga {upper_change}</div>'
             '</div>'
         )
         column.markdown(card, unsafe_allow_html=True)
 
-    st.info(
-        "Perkiraan harga tengah hampir sama pada ketiga periode. Jadi, informasi yang lebih berguna adalah kisarannya: makin panjang periodenya, makin lebar kemungkinan pergerakannya. Gunakan kisaran ini untuk membandingkan skenario, bukan sebagai target harga pasti.",
-        icon=":material/lightbulb:",
+    st.markdown(
+        '<div class="forecast-note"><strong>Cara membaca:</strong> pada hasil ini, angka perkiraan tengah hampir sama untuk semua periode. Bandingkan kisaran harga dan jaraknya dari harga acuan untuk melihat seberapa lebar ruang pergerakan yang mungkin. Kisaran ini bukan target harga pasti.</div>',
+        unsafe_allow_html=True,
     )
 
     arima_view = arima_df.copy()
