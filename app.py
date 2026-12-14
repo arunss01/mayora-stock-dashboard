@@ -130,11 +130,11 @@ def load_all_data() -> tuple[pd.DataFrame, ...]:
         if not file.exists():
             raise FileNotFoundError(f"Output analisis tidak ditemukan: `{file.name}`. Jalankan Analisis.R untuk membuat ulang keluaran dashboard.")
     frames = [pd.read_csv(file) for file in files]
-    for frame in frames:
+    for frame_index, frame in enumerate(frames):
         for column in ["Date", "Estimasi_Tanggal"]:
             if column in frame.columns:
                 frame[column] = pd.to_datetime(frame[column])
-        frame.rename(columns={"Estimasi_Tanggal": "Estimasi Tanggal"}, inplace=True)
+        frames[frame_index] = frame.rename(columns={"Estimasi_Tanggal": "Estimasi Tanggal"})
     return tuple(frames)
 
 
