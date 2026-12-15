@@ -8,12 +8,15 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+# ==============================================================================
+# KONFIGURASI HALAMAN & KONSTANTA
+# ==============================================================================
 BASE_DIR = Path(__file__).resolve().parent
 LOGO_FILE = BASE_DIR / "logo mayora.png"
 
 st.set_page_config(
     page_title="Mayora | Analisis & Proyeksi Saham",
-    page_icon=str(LOGO_FILE) if LOGO_FILE.exists() else "📈",
+    page_icon=str(LOGO_FILE),
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -24,63 +27,309 @@ ARIMA_FILE = BASE_DIR / "hasil_forecast_arima.csv"
 HORIZON_FILE = BASE_DIR / "hasil_ringkasan_horizon.csv"
 GARCH_FILE = BASE_DIR / "hasil_forecast_garch.csv"
 
+# Palet Mayora: disesuaikan dengan merah logo Mayora (#DF2A2A)
 INK = "#29262B"
-MAYORA_RED = "#D71920"
+MAYORA_RED = "#DF2A2A"
+MAYORA_RED_DARK = "#C22121"
 SLATE = "#716B70"
 GOLD = "#C59636"
 NAVY = INK
 BLUE = "#5C5058"
 ORANGE = GOLD
 RED = MAYORA_RED
-RED_FILL_95 = "rgba(215, 25, 32, 0.10)"
+RED_FILL_95 = "rgba(223, 42, 42, 0.11)"
 ORANGE_FILL_80 = "rgba(197, 150, 54, 0.20)"
 GREEN = "#27815B"
 GRID_COLOR = "#EAE5DF"
 
+# Ikon SVG tipis (24x24, stroke 1.9) untuk Scorecard & Kartu Skenario
+SVG_ICONS: dict[str, str] = {
+    "price": (
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>'
+        '<path d="M6 12h.01M18 12h.01"/></svg>'
+    ),
+    "trend_up": (
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>'
+        '<polyline points="16 7 22 7 22 13"/></svg>'
+    ),
+    "trend_down": (
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/>'
+        '<polyline points="16 17 22 17 22 11"/></svg>'
+    ),
+    "activity": (
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>'
+    ),
+    "volume": (
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>'
+        '<line x1="6" y1="20" x2="6" y2="14"/></svg>'
+    ),
+    "calendar": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>'
+        '<line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>'
+        '<line x1="3" y1="10" x2="21" y2="10"/></svg>'
+    ),
+    "shield": (
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+    ),
+    "candles": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v4m0 8v6M5 7h4v8H5zM17 3v7m0 4v7m-2-11h4v4h-4z"/></svg>',
+    "bars": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V11m5 9V5m5 15v-7m5 7V8"/></svg>',
+    "timeline": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-9"/><circle cx="3" cy="17" r="1"/><circle cx="21" cy="6" r="1"/></svg>',
+    "table": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10m6-10v10"/></svg>',
+    "download": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
+    "warning": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4m0 4h.01"/></svg>',
+}
+
 st.markdown(
     """
     <style>
-    :root { --mayora-red: #D71920; --mayora-ink: #29262B; --mayora-paper: #F7F5F1; }
-    .stApp, [data-testid="stAppViewContainer"] { background: var(--mayora-paper); color: var(--mayora-ink); }
+    :root {
+        --mayora-red: #DF2A2A;
+        --mayora-red-dark: #C22121;
+        --mayora-red-soft: #FDF1F1;
+        --mayora-ink: #29262B;
+        --mayora-paper: #F7F5F1;
+    }
+    .stApp, [data-testid="stAppViewContainer"] {
+        background: var(--mayora-paper);
+        color: var(--mayora-ink);
+    }
     [data-testid="stHeader"] { background: transparent; }
-    [data-testid="stSidebar"] { background: #252329; border-right: 1px solid #3A363D; }
+
+    /* Sidebar */
+    [data-testid="stSidebar"] {
+        background: #252329;
+        border-right: 1px solid #3A363D;
+    }
     [data-testid="stSidebar"] * { color: #F7F4EF; }
     [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #C9C2C8; }
-    [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] { border-radius: 10px; margin: 3px 0; padding: 9px 12px; }
-    [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] p { font-size: .98rem; }
-    [data-testid="stSidebar"] a[aria-current="page"], [data-testid="stSidebar"] [aria-current="page"] { background: #D71920 !important; border-radius: 10px; color: #FFFFFF !important; }
-    [data-testid="stSidebar"] a[aria-current="page"] *, [data-testid="stSidebar"] [aria-current="page"] * { color: #FFFFFF !important; font-weight: 700; }
+
+    /* Tombol Navigasi Sidebar: Rata Kiri & Ukuran Font Normal */
+    [data-testid="stSidebar"] div.stButton > button {
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+        border-radius: 10px !important;
+        padding: 9px 12px !important;
+        margin: 3px 0 !important;
+        box-shadow: none !important;
+    }
+    [data-testid="stSidebar"] div.stButton > button > div,
+    [data-testid="stSidebar"] div.stButton > button [data-testid="stMarkdownContainer"] {
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+    }
+    [data-testid="stSidebar"] div.stButton > button p {
+        font-size: 0.98rem !important;
+        line-height: 1.4 !important;
+        text-align: left !important;
+        margin: 0 !important;
+    }
+    [data-testid="stSidebar"] div.stButton > button span[data-testid="stIconMaterial"] {
+        font-size: 1.15rem !important;
+        margin-right: 6px !important;
+    }
+
+    /* State Non-Aktif */
+    [data-testid="stSidebar"] div.stButton > button[kind="secondary"],
+    [data-testid="stSidebar"] div.stButton > button[data-testid="stBaseButton-secondary"] {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        color: #E6E0E5 !important;
+    }
+    [data-testid="stSidebar"] div.stButton > button[kind="secondary"] p,
+    [data-testid="stSidebar"] div.stButton > button[data-testid="stBaseButton-secondary"] p {
+        color: #E6E0E5 !important;
+        font-weight: 450 !important;
+    }
+    [data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover,
+    [data-testid="stSidebar"] div.stButton > button[data-testid="stBaseButton-secondary"]:hover {
+        background: #353139 !important;
+        background-color: #353139 !important;
+    }
+
+    /* State Aktif (Solid Merah Logo Mayora) */
+    [data-testid="stSidebar"] div.stButton > button[kind="primary"],
+    [data-testid="stSidebar"] div.stButton > button[data-testid="stBaseButton-primary"] {
+        background: var(--mayora-red) !important;
+        background-color: var(--mayora-red) !important;
+        border: none !important;
+        color: #FFFFFF !important;
+        box-shadow: none !important;
+    }
+    [data-testid="stSidebar"] div.stButton > button[kind="primary"] *,
+    [data-testid="stSidebar"] div.stButton > button[data-testid="stBaseButton-primary"] * {
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }
+
     [data-testid="stSidebar"] hr { border-color: #48434A; }
-    [data-testid="stSidebar"] img { width: auto; max-width: 100%; height: auto; border-radius: 0 !important; object-fit: contain !important; clip-path: none !important; background: transparent !important; }
-    [data-testid="stSidebar"] [data-baseweb="select"] > div { background: #353139; border-color: #514B53; }
+    [data-testid="stSidebar"] img {
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        border-radius: 0 !important;
+        object-fit: contain !important;
+        clip-path: none !important;
+        background: transparent !important;
+    }
     [data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: #BEB8BD; }
+
+    /* Tata Letak Konten Utama */
     .block-container { max-width: 1480px; padding-top: 2rem; padding-bottom: 3rem; }
     h1, h2, h3 { color: var(--mayora-ink); letter-spacing: -.025em; }
-    h1 { font-weight: 750; }
+    h1 { font-weight: 750; margin-top: 0; }
+
     [data-testid="stPlotlyChart"] { border-radius: 14px; overflow: hidden; }
-    [data-testid="stVerticalBlockBorderWrapper"] { border-color: #EAE5DF; border-radius: 15px; }
-    [data-testid="stExpander"] { background: #FFFFFF; border: 1px solid #EAE5DF; border-radius: 12px; }
-    div.stButton > button, div.stDownloadButton > button { border-radius: 9px; }
-    div.stDownloadButton > button { border-color: #D71920; color: #B5141A; }
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        border-color: #EAE5DF;
+        border-radius: 15px;
+    }
+    [data-testid="stExpander"] {
+        background: #FFFFFF;
+        border: 1px solid #EAE5DF;
+        border-radius: 12px;
+    }
+
+    /* Tombol Unduh & Segmented Control */
+    div.stDownloadButton > button {
+        border-radius: 9px;
+        border: 1px solid var(--mayora-red);
+        color: var(--mayora-red-dark);
+        background-color: #FFFFFF;
+        font-weight: 600;
+        box-shadow: none !important;
+    }
+    div.stDownloadButton > button:hover {
+        background-color: var(--mayora-red);
+        border-color: var(--mayora-red);
+        color: #FFFFFF;
+    }
+    [data-baseweb="button-group"] button[aria-checked="true"],
+    [data-testid="stSegmentedControl"] button[aria-pressed="true"] {
+        background-color: var(--mayora-red) !important;
+        color: #FFFFFF !important;
+        border-color: var(--mayora-red) !important;
+    }
+
+    /* Tabel dengan Header Solid Merah Logo Mayora */
+    .mayora-table-wrap {
+        width: 100%;
+        max-height: 430px;
+        overflow: auto;
+        border: 1px solid #EAE5DF;
+        border-radius: 10px;
+        background: #FFFFFF;
+    }
+    table.mayora-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.88rem;
+        color: #29262B;
+    }
+    table.mayora-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background-color: var(--mayora-red);
+        color: #FFFFFF;
+        font-weight: 700;
+        text-align: left;
+        padding: 11px 14px;
+        white-space: nowrap;
+        border-bottom: 1px solid var(--mayora-red-dark);
+    }
+    table.mayora-table tbody td {
+        padding: 9px 14px;
+        border-bottom: 1px solid #F0ECE6;
+        white-space: nowrap;
+    }
+    table.mayora-table tbody tr:nth-child(even) {
+        background-color: #FAF8F5;
+    }
+    table.mayora-table tbody tr:hover {
+        background-color: #F4EFEA;
+    }
+
+    /* Kartu KPI & Skenario dengan Badge Ikon Vektor */
     .brand-name { font-size: 1.02rem; font-weight: 760; letter-spacing: -.025em; color: #FFFFFF; line-height: 1.2; }
     .brand-sub { color: #C9C2C8; font-size: .76rem; margin-top: 4px; }
-    .page-kicker { color: #B3181E; font-size: .76rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 .35rem; }
     .page-description { color: #716B70; font-size: 1rem; margin-top: -.55rem; margin-bottom: 1.3rem; }
-    .kpi-card { min-height: 132px; background: #FFFFFF; border: 1px solid #EAE5DF; border-radius: 14px; padding: 17px 19px 15px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
-    .kpi-label { color: #716B70; font-size: .82rem; font-weight: 650; line-height: 1.3; }
-    .kpi-value { color: #29262B; font-size: clamp(1.35rem, 1.9vw, 2rem); font-weight: 760; letter-spacing: -.035em; line-height: 1.2; margin-top: 12px; overflow-wrap: anywhere; }
+    .kpi-card {
+        min-height: 136px;
+        background: #FFFFFF;
+        border: 1px solid #EAE5DF;
+        border-radius: 14px;
+        padding: 16px 19px 15px;
+    }
+    .kpi-top {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 8px;
+    }
+    .kpi-label { color: #716B70; font-size: .83rem; font-weight: 650; line-height: 1.3; }
+    .kpi-icon {
+        width: 20px;
+        height: 20px;
+        color: var(--mayora-red);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .kpi-icon svg { width: 17px; height: 17px; }
+    .kpi-icon.positive {
+        color: #27815B;
+    }
+    .kpi-value { color: #29262B; font-size: clamp(1.35rem, 1.9vw, 2rem); font-weight: 760; letter-spacing: -.035em; line-height: 1.2; margin-top: 10px; overflow-wrap: anywhere; }
     .kpi-detail { color: #8A8388; font-size: .79rem; line-height: 1.35; margin-top: 8px; }
-    .scenario-card { min-height: 132px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #EAE5DF; border-radius: 14px; padding: 17px 20px 15px; box-shadow: 0 5px 18px rgba(41,38,43,.035); }
+    .scenario-card {
+        min-height: 136px;
+        box-sizing: border-box;
+        background: #FFFFFF;
+        border: 1px solid #EAE5DF;
+        border-radius: 14px;
+        padding: 16px 20px 15px;
+    }
+    .scenario-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
     .scenario-period { color: #716B70; font-size: .82rem; font-weight: 700; }
-    .scenario-range-main { color: #29262B; font-size: clamp(1.05rem, 1.35vw, 1.38rem); font-weight: 760; letter-spacing: -.025em; margin-top: 19px; white-space: nowrap; }
+    .scenario-range-main { color: #29262B; font-size: clamp(1.05rem, 1.35vw, 1.38rem); font-weight: 760; letter-spacing: -.025em; margin-top: 14px; white-space: nowrap; }
     .scenario-change { color: #716B70; font-size: .82rem; line-height: 1.4; margin-top: 9px; }
     .forecast-section-gap { height: 20px; }
-    .section-label { color: #B3181E; font-size: .73rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
+
+# ==============================================================================
+# FUNGSI UTILITAS & PEMUATAN DATA
+# ==============================================================================
 def _format_rp(value: float, decimals: int = 0) -> str:
     """Format angka ke format Rupiah Indonesia."""
     if pd.isna(value):
@@ -88,6 +337,7 @@ def _format_rp(value: float, decimals: int = 0) -> str:
     formatted = f"{value:,.{decimals}f}"
     formatted = formatted.replace(",", "_").replace(".", ",").replace("_", ".")
     return f"Rp {formatted}"
+
 
 def _apply_plotly_layout(fig: go.Figure, height: int = 380, **kwargs: Any) -> go.Figure:
     """Tata letak grafik Plotly berlatar putih bersih dan mudah dibaca."""
@@ -113,6 +363,34 @@ def _apply_plotly_layout(fig: go.Figure, height: int = 380, **kwargs: Any) -> go
     fig.update_yaxes(showgrid=True, gridcolor=GRID_COLOR, zeroline=False)
     return fig
 
+
+def render_styled_table(df: pd.DataFrame, formatters: dict[str, str] | None = None) -> None:
+    """Merender tabel dengan header solid merah Mayora dan teks putih."""
+    display_df = df.copy()
+    if formatters:
+        for col, fmt in formatters.items():
+            if col in display_df.columns:
+                display_df[col] = display_df[col].map(
+                    lambda x: "-" if pd.isna(x) else fmt.format(x)
+                )
+
+    headers = "".join(f"<th>{html.escape(str(col))}</th>" for col in display_df.columns)
+    rows_html: list[str] = []
+    for row in display_df.itertuples(index=False):
+        cells = "".join(f"<td>{html.escape(str(val))}</td>" for val in row)
+        rows_html.append(f"<tr>{cells}</tr>")
+
+    table_html = (
+        '<div class="mayora-table-wrap">'
+        '<table class="mayora-table">'
+        f"<thead><tr>{headers}</tr></thead>"
+        f"<tbody>{''.join(rows_html)}</tbody>"
+        "</table>"
+        "</div>"
+    )
+    st.markdown(table_html, unsafe_allow_html=True)
+
+
 @st.cache_data(show_spinner="Memuat data historis dan hasil pemodelan MYOR...")
 def load_all_data() -> tuple[pd.DataFrame, ...]:
     """Membaca data olahan dan hasil analisis yang diekspor oleh R."""
@@ -130,46 +408,63 @@ def load_all_data() -> tuple[pd.DataFrame, ...]:
         frames[frame_index] = frame.rename(columns={"Estimasi_Tanggal": "Estimasi Tanggal"})
     return tuple(frames)
 
+
+# ==============================================================================
+# LOAD DATA DENGAN PENANGANAN EXCEPTION
+# ==============================================================================
 try:
     hist_df, arima_df, horizon_df, garch_df = load_all_data()
 except FileNotFoundError as exc:
     st.error(
         f"{exc}\n\nPastikan seluruh berkas CSV berada di direktori yang sama dengan `app.py`.",
         title="Berkas Data Tidak Ditemukan",
-        icon=":material/error:",
     )
     st.stop()
 except Exception as exc:
     st.error(
         f"Terjadi kesalahan saat memuat data: {exc}",
         title="Gagal Memuat Data",
-        icon=":material/warning:",
     )
     st.stop()
 
+
+# ==============================================================================
+# HEADER HALAMAN & KPI
+# ==============================================================================
 def render_page_header(section_title: str, section_desc: str) -> None:
     """Header ringkas untuk halaman aktif."""
     st.title(section_title)
     st.markdown(f'<div class="page-description">{html.escape(section_desc)}</div>', unsafe_allow_html=True)
 
-def render_kpi_cards(items: list[tuple[str, str, str]]) -> None:
-    """Kartu KPI dengan ruang cukup dan hierarki angka yang jelas."""
+
+def render_kpi_cards(items: list[tuple[str, str, str, str, str]]) -> None:
+    """Kartu KPI dengan badge ikon vektor (label, value, detail, icon_key, tone)."""
     columns = st.columns(len(items), gap="medium")
-    for column, (label, value, detail) in zip(columns, items):
+    for column, (label, value, detail, icon_key, tone) in zip(columns, items):
+        icon_svg = SVG_ICONS.get(icon_key, "")
+        tone_cls = " positive" if tone == "positive" else ""
         card = (
             '<div class="kpi-card">'
+            '<div class="kpi-top">'
+            f'<div class="kpi-icon{tone_cls}">{icon_svg}</div>'
             f'<div class="kpi-label">{html.escape(label)}</div>'
+            '</div>'
             f'<div class="kpi-value">{html.escape(value)}</div>'
             f'<div class="kpi-detail">{html.escape(detail)}</div>'
             '</div>'
         )
         column.markdown(card, unsafe_allow_html=True)
 
+
 RISK_HORIZON_OPTIONS = {
     "5 hari bursa": 5,
     "10 hari bursa": 10,
 }
 
+
+# ==============================================================================
+# HALAMAN 1: RINGKASAN PASAR & PERGERAKAN HARGA
+# ==============================================================================
 def page_overview() -> None:
     render_page_header(
         "Ringkasan Pasar MYOR",
@@ -206,19 +501,23 @@ def page_overview() -> None:
     vol_daily = float(latest["Rolling_Vol_20_Pct"])
     last_vol = str(latest["Volume_Label"])
 
+    change_icon = "trend_up" if last_change >= 0 else "trend_down"
+    change_tone = "positive" if last_change >= 0 else "default"
+
     render_kpi_cards(
         [
-            ("Harga Penutupan", _format_rp(last_price), filtered["Date"].iloc[-1].strftime("Per %d %b %Y")),
-            ("Perubahan Harian", f"{last_change:+.2f}%".replace(".", ","), "Terhadap penutupan sebelumnya"),
-            ("Volatilitas 20 Hari", f"{vol_daily:.2f}%".replace(".", ","), "Simpangan baku return harian"),
-            ("Volume Perdagangan", last_vol, filtered["Date"].iloc[-1].strftime("Sesi %d %b %Y")),
+            ("Harga Penutupan", _format_rp(last_price), filtered["Date"].iloc[-1].strftime("Per %d %b %Y"), "price", "default"),
+            ("Perubahan Harian", f"{last_change:+.2f}%".replace(".", ","), "Terhadap penutupan sebelumnya", change_icon, change_tone),
+            ("Volatilitas 20 Hari", f"{vol_daily:.2f}%".replace(".", ","), "Simpangan baku return harian", "activity", "default"),
+            ("Volume Perdagangan", last_vol, filtered["Date"].iloc[-1].strftime("Sesi %d %b %Y"), "volume", "default"),
         ]
     )
 
+    # Grafik 1 (Utama): Tren Harga Saham + Garis Rata-Rata 20 Hari
     with st.container(border=True):
         c_hdr, c_tgl = st.columns([3, 1], vertical_alignment="center")
         with c_hdr:
-            st.markdown("**Tren Harga Saham**")
+            st.markdown(f'{SVG_ICONS["candles"]} **Tren Harga Saham**', unsafe_allow_html=True)
             st.caption("Harga penutupan harian dan Moving Average 20 hari (MA20)")
         with c_tgl:
             chart_mode = st.segmented_control(
@@ -276,8 +575,9 @@ def page_overview() -> None:
             alt="Grafik tren harga saham MYOR dan garis Moving Average 20 hari",
         )
 
+    # Grafik 2 (Esensial): Imbal Hasil Harian (%)
     with st.container(border=True):
-        st.markdown("**Imbal Hasil Harian (Daily Return)**")
+        st.markdown(f'{SVG_ICONS["bars"]} **Imbal Hasil Harian**', unsafe_allow_html=True)
         st.caption("Persentase perubahan harga terhadap penutupan hari bursa sebelumnya")
         ret_df = filtered.dropna(subset=["Daily_Return_Pct"]).copy()
         ret_pct = ret_df["Daily_Return_Pct"]
@@ -303,7 +603,9 @@ def page_overview() -> None:
         )
 
     with st.expander("Data Historis Perdagangan"):
-        historical_view = filtered[["Date", "Open", "High", "Low", "Price", "Volume_Label", "Change_Pct"]].rename(
+        historical_view = filtered[["Date", "Open", "High", "Low", "Price", "Volume_Label", "Change_Pct"]].copy()
+        historical_view["Date"] = historical_view["Date"].dt.strftime("%d %b %Y")
+        historical_view = historical_view.rename(
             columns={
                 "Date": "Tanggal",
                 "Open": "Pembukaan (Rp)",
@@ -314,8 +616,21 @@ def page_overview() -> None:
                 "Change_Pct": "Perubahan (%)",
             }
         )
-        st.dataframe(historical_view, hide_index=True, width="stretch", alt="Tabel data historis perdagangan saham MYOR")
+        render_styled_table(
+            historical_view,
+            formatters={
+                "Pembukaan (Rp)": "{:,.0f}",
+                "Tertinggi (Rp)": "{:,.0f}",
+                "Terendah (Rp)": "{:,.0f}",
+                "Penutupan (Rp)": "{:,.0f}",
+                "Perubahan (%)": "{:+.2f}%",
+            },
+        )
 
+
+# ==============================================================================
+# HALAMAN 2: PROYEKSI HARGA KE DEPAN (ARIMA)
+# ==============================================================================
 def page_forecast_price() -> None:
     render_page_header(
         "Proyeksi Harga MYOR",
@@ -332,7 +647,7 @@ def page_forecast_price() -> None:
         upper_change = f"{scenario['Perubahan_Atas_Pct']:+.1f}%".replace(".", ",")
         card = (
             '<div class="scenario-card">'
-            f'<div class="scenario-period">Horizon {days} hari bursa | {scenario["Estimasi Tanggal"].strftime("%d %b %Y")}</div>'
+            f'<div class="scenario-period">Horizon {days} hari bursa · {scenario["Estimasi Tanggal"].strftime("%d %b %Y")}</div>'
             f'<div class="scenario-range-main">{_format_rp(float(scenario["Batas_Bawah"]))} – {_format_rp(float(scenario["Batas_Atas"]))}</div>'
             f'<div class="scenario-change">{lower_change} s.d. {upper_change} dari harga terakhir</div>'
             '</div>'
@@ -342,7 +657,7 @@ def page_forecast_price() -> None:
     st.markdown('<div class="forecast-section-gap"></div>', unsafe_allow_html=True)
     arima_view = arima_df.copy()
     with st.container(border=True):
-        st.markdown("**Data Historis dan Proyeksi Harga**")
+        st.markdown(f'{SVG_ICONS["timeline"]} **Data Historis dan Proyeksi Harga**', unsafe_allow_html=True)
         hist_90 = hist_df.tail(90).copy()
         last_hist_date = hist_90["Date"].iloc[-1]
         last_hist_price = float(hist_90["Price"].iloc[-1])
@@ -415,30 +730,30 @@ def page_forecast_price() -> None:
         )
         h_col, b_col = st.columns([3, 1], vertical_alignment="center")
         with h_col:
-            st.markdown("**Rincian Proyeksi 14 Hari Bursa**")
+            st.markdown(f'{SVG_ICONS["table"]} **Rincian Proyeksi 14 Hari Bursa**', unsafe_allow_html=True)
         with b_col:
             st.download_button(
                 label="Unduh CSV",
                 data=disp_a.to_csv(index=False).encode("utf-8"),
                 file_name="proyeksi_harga_myor.csv",
                 mime="text/csv",
-                icon=":material/download:",
                 width="stretch",
                 key="dl_arima_csv",
             )
 
-        st.dataframe(
+        render_styled_table(
             disp_a,
-            hide_index=True,
-            width="stretch",
-            column_config={
-                "Estimasi Harga (Rp)": st.column_config.NumberColumn(format="%.2f"),
-                "Batas Bawah 95% (Rp)": st.column_config.NumberColumn(format="%.2f"),
-                "Batas Atas 95% (Rp)": st.column_config.NumberColumn(format="%.2f"),
+            formatters={
+                "Estimasi Harga (Rp)": "{:,.2f}",
+                "Batas Bawah 95% (Rp)": "{:,.2f}",
+                "Batas Atas 95% (Rp)": "{:,.2f}",
             },
-            alt="Tabel rincian proyeksi harga dan batas interval kepercayaan 95% untuk 14 hari bursa",
         )
 
+
+# ==============================================================================
+# HALAMAN 3: ANALISIS VOLATILITAS & RISIKO (GARCH)
+# ==============================================================================
 def page_forecast_risk() -> None:
     render_page_header(
         "Analisis Volatilitas MYOR",
@@ -464,11 +779,15 @@ def page_forecast_risk() -> None:
     last_sigma = float(hist_60["Rolling_Vol_20_Pct"].iloc[-1])
     last_garch = garch_view.iloc[-1]
 
+    fc_ret_val = float(last_garch["Return_Forecast_Pct"])
+    ret_icon = "trend_up" if fc_ret_val >= 0 else "trend_down"
+    ret_tone = "positive" if fc_ret_val >= 0 else "default"
+
     render_kpi_cards(
         [
-            ("Volatilitas Terkini", f"{last_sigma:.2f}%".replace(".", ","), "Volatilitas bergulir 20 hari"),
-            ("Proyeksi Return Harian", f"{float(last_garch['Return_Forecast_Pct']):+.3f}%".replace(".", ","), f"Hari bursa ke-{garch_horizon}"),
-            ("Proyeksi Volatilitas", f"{float(last_garch['Sigma_Forecast_Pct']):.2f}%".replace(".", ","), f"Per sesi · hari ke-{garch_horizon}"),
+            ("Volatilitas Terkini", f"{last_sigma:.2f}%".replace(".", ","), "Volatilitas bergulir 20 hari", "activity", "default"),
+            ("Proyeksi Return Harian", f"{fc_ret_val:+.3f}%".replace(".", ","), f"Hari bursa ke-{garch_horizon}", ret_icon, ret_tone),
+            ("Proyeksi Volatilitas", f"{float(last_garch['Sigma_Forecast_Pct']):.2f}%".replace(".", ","), f"Per sesi · hari ke-{garch_horizon}", "shield", "default"),
         ]
     )
 
@@ -476,10 +795,11 @@ def page_forecast_risk() -> None:
     fc_ret_pct = [last_ret] + garch_view["Return_Forecast_Pct"].tolist()
     fc_sig_pct = [last_sigma] + garch_view["Sigma_Forecast_Pct"].tolist()
 
+    # 2 Grafik Utama Berdampingan
     col_l, col_r = st.columns(2)
     with col_l:
         with st.container(border=True):
-            st.markdown(f"**Proyeksi Imbal Hasil Harian · {garch_horizon} Hari Bursa**")
+            st.markdown(f'{SVG_ICONS["trend_up"]} **Proyeksi Imbal Hasil Harian · {garch_horizon} Hari Bursa**', unsafe_allow_html=True)
             st.caption("Menunjukkan estimasi perubahan persentase harian (daily return), bukan level harga.")
             fig_g_ret = go.Figure()
             fig_g_ret.add_trace(
@@ -513,7 +833,7 @@ def page_forecast_risk() -> None:
 
     with col_r:
         with st.container(border=True):
-            st.markdown(f"**Proyeksi Volatilitas Harian · {garch_horizon} Hari Bursa**")
+            st.markdown(f'{SVG_ICONS["activity"]} **Proyeksi Volatilitas Harian · {garch_horizon} Hari Bursa**', unsafe_allow_html=True)
             st.caption("Nilai lebih tinggi mengindikasikan fluktuasi harga harian yang lebih lebar.")
             fig_g_sig = go.Figure()
             fig_g_sig.add_trace(
@@ -544,6 +864,7 @@ def page_forecast_risk() -> None:
                 alt="Grafik proyeksi volatilitas harian saham MYOR",
             )
 
+    # Tabel Proyeksi yang Mudah Dibaca
     with st.container(border=True):
         disp_g = pd.DataFrame(
             {
@@ -555,29 +876,29 @@ def page_forecast_risk() -> None:
         )
         hdr_g, btn_g = st.columns([3, 1], vertical_alignment="center")
         with hdr_g:
-            st.markdown(f"**Rincian Proyeksi Return dan Volatilitas · {garch_horizon} Hari Bursa**")
+            st.markdown(f'{SVG_ICONS["table"]} **Rincian Proyeksi Return dan Volatilitas · {garch_horizon} Hari Bursa**', unsafe_allow_html=True)
         with btn_g:
             st.download_button(
                 label="Unduh CSV",
                 data=disp_g.to_csv(index=False).encode("utf-8"),
                 file_name="proyeksi_volatilitas_myor.csv",
                 mime="text/csv",
-                icon=":material/download:",
                 width="stretch",
                 key="dl_garch_csv",
             )
 
-        st.dataframe(
+        render_styled_table(
             disp_g,
-            hide_index=True,
-            width="stretch",
-            column_config={
-                "Proyeksi Return Harian (%)": st.column_config.NumberColumn(format="%.4f%%"),
-                "Proyeksi Volatilitas (%)": st.column_config.NumberColumn(format="%.4f%%"),
+            formatters={
+                "Proyeksi Return Harian (%)": "{:+.4f}%",
+                "Proyeksi Volatilitas (%)": "{:.4f}%",
             },
-            alt="Tabel rincian proyeksi return dan volatilitas harian saham MYOR",
         )
 
+
+# ==============================================================================
+# NAVIGASI & SIDEBAR
+# ==============================================================================
 pages = [
     st.Page(
         page_overview,
@@ -605,6 +926,12 @@ pages = [
 
 current_page = st.navigation(pages, position="hidden")
 
+NAV_ITEMS = [
+    (pages[0], "Ringkasan Pasar", ":material/home:", "nav_overview"),
+    (pages[1], "Proyeksi Harga", ":material/trending_up:", "nav_price"),
+    (pages[2], "Analisis Volatilitas", ":material/show_chart:", "nav_risk"),
+]
+
 with st.sidebar:
     logo_column, brand_column = st.columns([0.82, 2.5], vertical_alignment="center")
     if LOGO_FILE.exists():
@@ -614,9 +941,16 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.divider()
-    st.page_link(pages[0], label="Ringkasan Pasar", icon=":material/home:")
-    st.page_link(pages[1], label="Proyeksi Harga", icon=":material/trending_up:")
-    st.page_link(pages[2], label="Analisis Volatilitas", icon=":material/show_chart:")
+    for page_obj, label, icon_name, btn_key in NAV_ITEMS:
+        is_active = current_page == page_obj
+        if st.button(
+            label,
+            icon=icon_name,
+            key=btn_key,
+            type="primary" if is_active else "secondary",
+            use_container_width=True,
+        ):
+            st.switch_page(page_obj)
     st.divider()
     st.caption(
         f"Pembaruan data · {hist_df['Date'].iloc[-1].strftime('%d %b %Y')}\n\n"
